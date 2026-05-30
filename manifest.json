@@ -1,18 +1,12 @@
 {
   "manifest_version": 3,
   "name": "DLsite title copy",
-  "version": "1.0",
-  "description": "DLsite商品ページのタイトルコピー",
+  "version": "2.0",
+  "description": "Copy the title and ID from the DLsite product page.",
   "content_scripts": [{
     "matches": ["https://www.dlsite.com/*"],
     "run_at": "document_end",
     "all_frames": true,
     "js": ["main.js"]
-  }],
-  "options_ui": {
-    "page": "options.html"
-  },
-  "permissions" : [
-    "storage"
-  ]
+  }]
 }
