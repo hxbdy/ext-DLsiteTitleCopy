@@ -4,7 +4,7 @@
   "version": "2.0",
   "description": "Copy the title and ID from the DLsite product page.",
   "content_scripts": [{
-    "matches": ["https://www.dlsite.com/*"],
+    "matches": ["https://*.dlsite.com/*"],
     "run_at": "document_end",
     "all_frames": true,
     "js": ["main.js"]
