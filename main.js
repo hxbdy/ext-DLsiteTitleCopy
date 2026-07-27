@@ -1,3 +1,30 @@
+// アフィリエイトID（自分のIDに書き換えて使用）
+const AFFILIATE_ID = "hxbdy541";
+
+// 商品ページのURLから商品ID（RJ/RE/VJ/BJ等 + 数字）を抽出する正規表現
+const PRODUCT_ID_RE = /\/product_id\/([A-Z]{2}\d+)\.html/i;
+
+// 単一リンクを、商品IDベースのアフィリエイトリンクへ書き換える
+function rewriteAnchor(a){
+  const match = a.href.match(PRODUCT_ID_RE);
+  if(match == null) return;
+  const productId = match[1].toUpperCase();
+  // dlaf.jp のID指定リンク。元パス（work/announce・maniax/home等）に依存せず、
+  // 現行の正しい商品ページへ計測パラメータ付きでリダイレクトされる
+  a.href = `https://dlaf.jp/home/dlaf/=/t/s/link/work/aid/${AFFILIATE_ID}/id/${productId}.html`;
+}
+
+// root配下（およびroot自身）の商品ページリンクをすべて書き換える。
+// 書き換え後のhrefには /product_id/ が含まれなくなるため、再実行しても冪等。
+function rewriteProductLinks(root){
+  if(root.matches != null && root.matches('a[href*="/product_id/"]')){
+    rewriteAnchor(root);
+  }
+  if(root.querySelectorAll != null){
+    root.querySelectorAll('a[href*="/product_id/"]').forEach(rewriteAnchor);
+  }
+}
+
 function getTitleAndId(){
   let title = document.getElementById("work_name");
   if(title != null){
@@ -9,6 +36,7 @@ function getTitleAndId(){
     const productId = match ? match[1] : null;
 
     // 共通のボタンスタイル
+    // アイコンは currentColor で描画するため、色は button 側の color で制御する
     const baseButtonStyle = `
       background: none;
       border: none;
@@ -18,14 +46,13 @@ function getTitleAndId(){
       vertical-align: middle;
       display: inline-flex;
       align-items: center;
+      color: #5f6368;
     `;
 
     // 共通のクリックフィードバック関数
     const applyFeedback = (button) => {
-      const svgPath = button.querySelector('path');
-      const originalFill = svgPath.getAttribute('fill');
-      svgPath.setAttribute('fill', '#00cc66'); // 成功時に緑色へ
-      setTimeout(() => svgPath.setAttribute('fill', originalFill), 1000);
+      button.style.color = '#00cc66'; // 成功時に緑色へ
+      setTimeout(() => { button.style.color = '#5f6368'; }, 1000);
     };
 
     // 3. タイトルコピーボタンの作成
@@ -34,7 +61,7 @@ function getTitleAndId(){
     titleCopyButton.title = 'copy the title';
     titleCopyButton.style.cssText = baseButtonStyle;
     titleCopyButton.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#5f6368">
+      <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor">
         <path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/>
       </svg>
     `;
@@ -54,10 +81,14 @@ function getTitleAndId(){
       idCopyButton.type = 'button';
       idCopyButton.title = `copy (${productId})`;
       idCopyButton.style.cssText = baseButtonStyle;
-      // 識別しやすいようにタグ（IDカード型）のアイコンを使用
+      // 識別しやすいように角丸の外枠の中に「RJ」の文字を入れたアイコンを使用
       idCopyButton.innerHTML = `
-        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#5f6368">
-          <path d="M480-480q33 0 56.5-23.5T560-560q0-33-23.5-56.5T480-640q-33 0-56.5 23.5T400-560q0 33 23.5 56.5T480-480Zm0 240q-83 0-156-31.5T197-357q-7-6-7-15t7-15q58-52 131-82.5T480-500q81 0 154 30.5T765-387q7 6 6.5 15t-7.5 15q-54 54-127 85.5T480-240ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-880h560q33 0 56.5 23.5T820-780v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0 0v-560 560Z"/>
+        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor">
+          <rect x="120" y="-800" width="720" height="640" rx="100" ry="100"
+                fill="none" stroke="currentColor" stroke-width="80"/>
+          <text x="480" y="-476" text-anchor="middle" dominant-baseline="central"
+                font-family="Arial, Helvetica, sans-serif" font-size="380" font-weight="700"
+                fill="currentColor">RJ</text>
         </svg>
       `;
       idCopyButton.addEventListener('click', () => {
@@ -75,4 +106,22 @@ function getTitleAndId(){
   }
 }
 
+// 初回：ページ内の商品ページリンクをすべてアフィリエイトリンクへ書き換え
+rewriteProductLinks(document);
+
+// タイトル/IDコピーボタンの設置
 getTitleAndId();
+
+// 無限スクロール・AJAX等で後から追加されるリンクにも追従して書き換える
+const linkObserver = new MutationObserver((mutations) => {
+  for(const mutation of mutations){
+    mutation.addedNodes.forEach((node) => {
+      if(node.nodeType === Node.ELEMENT_NODE){
+        rewriteProductLinks(node);
+      }
+    });
+  }
+});
+if(document.body != null){
+  linkObserver.observe(document.body, { childList: true, subtree: true });
+}

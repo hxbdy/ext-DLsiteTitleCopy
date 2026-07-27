@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DLsite title copy",
-  "version": "2.0",
+  "version": "3.0",
   "description": "Copy the title and ID from the DLsite product page.",
   "content_scripts": [{
     "matches": ["https://*.dlsite.com/*"],
