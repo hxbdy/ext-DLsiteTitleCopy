@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>DLsite title copy</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --fg: #202124;
+    --muted: #5f6368;
+    --line: #dadce0;
+    --ok: #00994d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1f1f;
+      --fg: #e8eaed;
+      --muted: #9aa0a6;
+      --line: #3c4043;
+      --ok: #4ade80;
+    }
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: system-ui, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .wrap {
+    box-sizing: border-box;
+    min-width: 340px;
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 16px 18px 20px;
+  }
+
+  .done {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 12px;
+    color: var(--ok);
+    font-weight: 700;
+  }
+  .done svg { flex: none; }
+
+  h1 {
+    margin: 0 0 2px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .version {
+    margin: 0 0 16px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  h3 {
+    margin: 18px 0 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: .04em;
+  }
+  ul {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+  li { margin-bottom: 2px; }
+
+  .block p { margin: 0 0 8px; }
+  .block p:last-child { margin-bottom: 0; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+  }
+
+  .foot {
+    margin: 16px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="done" id="done" hidden>
+      <svg width="16" height="16" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+        <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z"/>
+      </svg>
+      <span id="doneText"></span>
+    </p>
+
+    <h1>DLsite title copy</h1>
+    <p class="version" id="version"></p>
+
+    <h3>できること</h3>
+    <ul>
+      <li>商品ページのタイトルをコピー</li>
+      <li>商品IDをコピー</li>
+    </ul>
+
+    <h3>アフィリエイトプログラムの利用について</h3>
+    <section class="block">
+      <p>
+        本拡張機能は、DLsite のページに表示される商品リンクの一部で
+        開発者のアフィリエイト ID を含むリンクを含みます。
+      </p>
+      <p>
+        閲覧履歴や個人情報の収集・外部送信は一切行いません。
+      </p>
+    </section>
+
+    <p class="foot">
+      この案内は、拡張機能アイコンをクリックすることでいつでも再表示できます。
+    </p>
+  </div>
+<script src="popup.js"></script>
+</body>
+</html>

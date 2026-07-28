@@ -1,8 +1,15 @@
 {
   "manifest_version": 3,
   "name": "DLsite title copy",
-  "version": "3.0",
-  "description": "Copy the title and ID from the DLsite product page.",
+  "version": "3.1",
+  "description": "Copies the title and ID from the DLsite product page. This extension includes affiliate links.",
+  "action": {
+    "default_title": "DLsite title copy",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [{
     "matches": ["https://*.dlsite.com/*"],
     "run_at": "document_end",
