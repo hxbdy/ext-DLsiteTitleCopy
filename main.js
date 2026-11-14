@@ -25,85 +25,93 @@ function rewriteProductLinks(root){
   }
 }
 
+// 挿入したボタンの目印（重複挿入の防止と、消された場合の検出に使う）
+const BUTTON_MARK = 'dlsite-title-copy-button';
+
+// タイトル/IDコピーボタンを設置する。
+// DLsite の商品ページは Vue で描画されており、ハイドレーションや再描画で
+// 挿入したボタンが消されることがあるため、何度呼んでも安全（冪等）にしてある。
 function getTitleAndId(){
-  let title = document.getElementById("work_name");
-  if(title != null){
-    const titleText = title.textContent.trim();
+  const title = document.getElementById("work_name");
+  if(title == null || title.parentNode == null) return;
 
-    // 1. URLから商品IDを抽出 (例: RJ01234567)
-    // .html の直前の英数字（主に RJ/BJ/VJ等 + 数字）をマッチさせます
-    const match = window.location.pathname.match(/([A-Z]{2}\d+)\.html/i);
-    const productId = match ? match[1] : null;
+  // 既にタイトルの直前にボタンがあれば何もしない
+  const prev = title.previousElementSibling;
+  if(prev != null && prev.classList.contains(BUTTON_MARK)) return;
 
-    // 共通のボタンスタイル
-    // アイコンは currentColor で描画するため、色は button 側の color で制御する
-    const baseButtonStyle = `
-      background: none;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-      margin-right: 8px;
-      vertical-align: middle;
-      display: inline-flex;
-      align-items: center;
-      color: #5f6368;
-    `;
+  // 1. URLから商品IDを抽出 (例: RJ01234567)
+  // .html の直前の英数字（主に RJ/BJ/VJ等 + 数字）をマッチさせます
+  const match = window.location.pathname.match(/([A-Z]{2}\d+)\.html/i);
+  const productId = match ? match[1].toUpperCase() : null;
 
-    // 共通のクリックフィードバック関数
-    const applyFeedback = (button) => {
-      button.style.color = '#00cc66'; // 成功時に緑色へ
-      setTimeout(() => { button.style.color = '#5f6368'; }, 1000);
-    };
+  // 共通のボタンスタイル
+  // アイコンは currentColor で描画するため、色は button 側の color で制御する
+  const baseButtonStyle = `
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    margin-right: 8px;
+    vertical-align: middle;
+    display: inline-flex;
+    align-items: center;
+    color: #5f6368;
+  `;
 
-    // 3. タイトルコピーボタンの作成
-    const titleCopyButton = document.createElement('button');
-    titleCopyButton.type = 'button';
-    titleCopyButton.title = 'copy the title';
-    titleCopyButton.style.cssText = baseButtonStyle;
-    titleCopyButton.innerHTML = `
-      <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor">
-        <path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/>
-      </svg>
-    `;
-    titleCopyButton.addEventListener('click', () => {
-      navigator.clipboard.writeText(titleText)
-        .then(() => applyFeedback(titleCopyButton))
-        .catch(err => console.error('タイトルコピー失敗:', err));
+  // 共通のクリックフィードバック関数
+  const applyFeedback = (button) => {
+    button.style.color = '#00cc66'; // 成功時に緑色へ
+    setTimeout(() => { button.style.color = '#5f6368'; }, 1000);
+  };
+
+  const createButton = (label, svg, getText, errorLabel) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = BUTTON_MARK;
+    button.title = label;
+    button.style.cssText = baseButtonStyle;
+    button.innerHTML = svg;
+    button.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      navigator.clipboard.writeText(getText())
+        .then(() => applyFeedback(button))
+        .catch(err => console.error(errorLabel, err));
     });
+    return button;
+  };
 
-    // 4. タイトルの左側に要素を挿入するためのコンテナ（または基準点）
-    // 先にタイトルコピーボタンを挿入
-    title.parentNode.insertBefore(titleCopyButton, title);
+  // 2. タイトルコピーボタン（クリック時点のタイトルを読む。再描画で要素が差し替わっても追従する）
+  const titleCopyButton = createButton(
+    'copy the title',
+    `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor">
+      <path d="M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-560h80v560h440v80H200Zm160-240v-480 480Z"/>
+    </svg>`,
+    () => (document.getElementById("work_name") ?? title).textContent.trim(),
+    'タイトルコピー失敗:'
+  );
 
-    // 5. 商品IDコピーボタンの作成（IDが取得できた場合のみ）
-    if(productId) {
-      const idCopyButton = document.createElement('button');
-      idCopyButton.type = 'button';
-      idCopyButton.title = `copy (${productId})`;
-      idCopyButton.style.cssText = baseButtonStyle;
-      // 識別しやすいように角丸の外枠の中に「RJ」の文字を入れたアイコンを使用
-      idCopyButton.innerHTML = `
-        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor">
-          <rect x="120" y="-800" width="720" height="640" rx="100" ry="100"
-                fill="none" stroke="currentColor" stroke-width="80"/>
-          <text x="480" y="-476" text-anchor="middle" dominant-baseline="central"
-                font-family="Arial, Helvetica, sans-serif" font-size="380" font-weight="700"
-                fill="currentColor">RJ</text>
-        </svg>
-      `;
-      idCopyButton.addEventListener('click', () => {
-        navigator.clipboard.writeText(productId)
-          .then(() => applyFeedback(idCopyButton))
-          .catch(err => console.error('商品IDコピー失敗:', err));
-      });
+  // 3. 商品IDコピーボタン（IDが取得できた場合のみ）
+  // 識別しやすいように角丸の外枠の中に「RJ」の文字を入れたアイコンを使用
+  const idCopyButton = productId == null ? null : createButton(
+    `copy (${productId})`,
+    `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor">
+      <rect x="120" y="-800" width="720" height="640" rx="100" ry="100"
+            fill="none" stroke="currentColor" stroke-width="80"/>
+      <text x="480" y="-476" text-anchor="middle" dominant-baseline="central"
+            font-family="Arial, Helvetica, sans-serif" font-size="380" font-weight="700"
+            fill="currentColor">RJ</text>
+    </svg>`,
+    () => productId,
+    '商品IDコピー失敗:'
+  );
 
-      // 商品IDボタンをタイトルコピーボタンの「さらに左」に挿入
-      title.parentNode.insertBefore(idCopyButton, titleCopyButton);
-    }
+  // 古いボタンが別の場所に残っていれば取り除く
+  title.parentNode.querySelectorAll(`.${BUTTON_MARK}`).forEach((b) => b.remove());
 
-    // ラップされているID差し替え
-    title.id = "dummy";
-  }
+  // タイトルの左側に [ID] [タイトル] の順で挿入
+  if(idCopyButton != null) title.parentNode.insertBefore(idCopyButton, title);
+  title.parentNode.insertBefore(titleCopyButton, title);
 }
 
 // 初回：ページ内の商品ページリンクをすべてアフィリエイトリンクへ書き換え
@@ -112,7 +120,8 @@ rewriteProductLinks(document);
 // タイトル/IDコピーボタンの設置
 getTitleAndId();
 
-// 無限スクロール・AJAX等で後から追加されるリンクにも追従して書き換える
+// 無限スクロール・AJAX等で後から追加されるリンクにも追従して書き換える。
+// また Vue の再描画でコピーボタンが消された場合は差し直す。
 const linkObserver = new MutationObserver((mutations) => {
   for(const mutation of mutations){
     mutation.addedNodes.forEach((node) => {
@@ -121,6 +130,7 @@ const linkObserver = new MutationObserver((mutations) => {
       }
     });
   }
+  getTitleAndId();
 });
 if(document.body != null){
   linkObserver.observe(document.body, { childList: true, subtree: true });
