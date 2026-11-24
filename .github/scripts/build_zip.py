@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Chrome拡張のリリース用zipを dist/ に作成する。
+"""ブラウザ拡張 (Chrome / Edge / Firefox) のリリース用zipを dist/ に作成する。
 
-- 対象は git で追跡されているファイルのみ
-- "." で始まるファイル/フォルダ (.claude, .github, .gitignore など) は除外
-- 画像は manifest.json が参照するもの (icons / *.default_icon) 以外を除外
-- *.md, LICENSE* は除外
-- リポジトリ直下の .releaseignore に書いた glob も除外 (任意)
+どのリポジトリでも .github/ をコピーするだけで使える。
+manifest.json が直下にない場合は、環境変数 EXTENSION_DIR か第1引数でフォルダを指定する。
 
-使い方: python .github/scripts/build_zip.py
+zip に入れないもの:
+- git で追跡されていないファイル
+- "." で始まるファイル/フォルダ (.claude, .github, .gitignore など)
+- manifest.json が参照しない画像 (参照: icons / action.default_icon など)
+- *.md, LICENSE*
+- 拡張フォルダ直下の .releaseignore に書いた glob (任意。1行1パターン、# はコメント)
+
+使い方:
+  python .github/scripts/build_zip.py            # manifest.json がリポジトリ直下
+  python .github/scripts/build_zip.py src        # manifest.json が src/ にある
 """
 import fnmatch
 import json
@@ -37,52 +43,70 @@ def manifest_images(manifest: dict) -> set[str]:
 
 
 def main() -> None:
-    root = Path(git("rev-parse", "--show-toplevel").strip())
+    # Windows のコンソールでも日本語メッセージが文字化けしないようにする
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+
+    root =Path(git("rev-parse", "--show-toplevel").strip())
     os.chdir(root)
 
-    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8-sig"))
+    ext_dir = PurePosixPath(
+        (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("EXTENSION_DIR") or ".").replace("\\", "/").strip("/") or "."
+    )
+    manifest_path = root / ext_dir / "manifest.json"
+    if not manifest_path.exists():
+        sys.exit(f"{manifest_path.relative_to(root).as_posix()} が見つかりません (EXTENSION_DIR を確認してください)")
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     version = manifest["version"]
     keep_images = manifest_images(manifest)
 
     patterns = list(ALWAYS_EXCLUDE)
-    ignore_file = root / ".releaseignore"
+    ignore_file = root / ext_dir / ".releaseignore"
     if ignore_file.exists():
         for line in ignore_file.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line and not line.startswith("#"):
                 patterns.append(line.rstrip("/") + ("/*" if line.endswith("/") else ""))
 
-    files = []
-    for f in git("-c", "core.quotepath=false", "ls-files", "-z").split("\0"):
+    # zip内パス (拡張フォルダからの相対) -> リポジトリ内パス
+    files: dict[str, str] = {}
+    for f in git("-c", "core.quotepath=false", "ls-files", "-z", "--", str(ext_dir)).split("\0"):
         if not f:
             continue
-        p = PurePosixPath(f)
-        if any(part.startswith(".") for part in p.parts):
+        arc = PurePosixPath(f).relative_to(ext_dir)
+        if any(part.startswith(".") for part in arc.parts):
             continue
-        if p.suffix.lower() in IMAGE_EXTS and f not in keep_images:
+        if arc.suffix.lower() in IMAGE_EXTS and str(arc) not in keep_images:
             continue
-        if any(fnmatch.fnmatch(f, pat) or fnmatch.fnmatch(p.name, pat) for pat in patterns):
+        if any(fnmatch.fnmatch(str(arc), pat) or fnmatch.fnmatch(arc.name, pat) for pat in patterns):
             continue
-        files.append(f)
+        files[str(arc)] = f
 
     missing = sorted(keep_images - set(files))
     if missing:
-        sys.exit(f"manifest.json が参照する画像が見つかりません: {missing}")
+        sys.exit(f"manifest.json が参照する画像が git に登録されていません: {missing}")
 
+    # zip名はリポジトリ名から付ける (Actions では owner/repo の repo 部分)
     repo = os.environ.get("GITHUB_REPOSITORY", root.name).split("/")[-1]
-    out = root / "dist" / f"{repo}-v{version}.zip"
-    out.parent.mkdir(exist_ok=True)
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(files):
-            z.write(f, f)
+    dist = root / "dist"
+    dist.mkdir(exist_ok=True)
+    # dist/ を各リポジトリの .gitignore に書かなくても git に入らないようにする
+    (dist / ".gitignore").write_text("*\n", encoding="utf-8")
 
-    print(f"Created {out.relative_to(root).as_posix()} ({len(files)} files):")
-    for f in sorted(files):
-        print(f"  {f}")
+    out = dist / f"{repo}-v{version}.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for arc in sorted(files):
+            z.write(files[arc], arc)
+
+    rel = out.relative_to(root).as_posix()
+    print(f"Created {rel} ({len(files)} files):")
+    for arc in sorted(files):
+        print(f"  {arc}")
 
     if gh_out := os.environ.get("GITHUB_OUTPUT"):
         with open(gh_out, "a", encoding="utf-8") as fh:
-            fh.write(f"version={version}\nzip={out.relative_to(root).as_posix()}\n")
+            fh.write(f"version={version}\nzip={rel}\n")
 
 
 if __name__ == "__main__":

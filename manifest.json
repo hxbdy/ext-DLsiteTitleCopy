@@ -3,12 +3,22 @@
   "name": "DLsite title copy",
   "version": "3.2",
   "description": "Copies the title and ID from the DLsite product page. This extension includes affiliate links.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dlsite-title-copy@hxbdy",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
   "action": {
     "default_title": "DLsite title copy",
     "default_popup": "popup.html"
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
   },
   "content_scripts": [{
     "matches": ["https://*.dlsite.com/*"],
