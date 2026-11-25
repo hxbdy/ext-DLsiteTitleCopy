@@ -25,6 +25,38 @@ function rewriteProductLinks(root){
   }
 }
 
+// execCommand('copy') でコピーする。permissions policy の影響を受けない（クリック操作中なら動く）
+function copyByExecCommand(text){
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.cssText = 'position: fixed; top: 0; left: 0; opacity: 0;';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  textarea.remove();
+  return ok;
+}
+
+// クリップボードへコピーする。
+// Chrome / Edge ではページの permissions policy で Clipboard API (clipboard-write) が
+// ブロックされることがあるため、使えないときは execCommand で代替する。
+async function copyText(text){
+  // 禁止されているのに Clipboard API を呼ぶと違反エラーが出るので、先に確認する
+  const policy = document.permissionsPolicy ?? document.featurePolicy;
+  const clipboardAllowed = policy == null || policy.allowsFeature('clipboard-write');
+
+  if(clipboardAllowed && navigator.clipboard != null){
+    try{
+      await navigator.clipboard.writeText(text);
+      return;
+    }catch(err){
+      // 拒否された場合は下の execCommand で再試行する
+    }
+  }
+  if(!copyByExecCommand(text)) throw new Error('クリップボードへのコピーに失敗しました');
+}
+
 // 挿入したボタンの目印（重複挿入の防止と、消された場合の検出に使う）
 const BUTTON_MARK = 'dlsite-title-copy-button';
 
@@ -74,7 +106,7 @@ function getTitleAndId(){
     button.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      navigator.clipboard.writeText(getText())
+      copyText(getText())
         .then(() => applyFeedback(button))
         .catch(err => console.error(errorLabel, err));
     });
