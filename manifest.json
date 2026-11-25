@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DLsite title copy",
-  "version": "3.4",
+  "version": "3.5",
   "description": "Copies the title and ID from the DLsite product page. This extension includes affiliate links.",
   "browser_specific_settings": {
     "gecko": {
