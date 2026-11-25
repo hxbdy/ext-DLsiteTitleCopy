@@ -102,7 +102,9 @@ function getTitleAndId(){
     button.className = BUTTON_MARK;
     button.title = label;
     button.style.cssText = baseButtonStyle;
-    button.innerHTML = svg;
+    // innerHTML ではなく DOMParser で SVG を組み立てる（Firefox のアドオン検査で警告されないように）
+    const svgEl = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
+    button.appendChild(document.importNode(svgEl, true));
     button.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
