@@ -29,6 +29,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install selenium==4.55.0
+      - name: Edge のサンドボックスの権限を直す
+        if: matrix.browser == 'edge'   # 実行環境の初期状態では権限が足りず起動しない
+        run: |
+          sudo chown root:root /opt/microsoft/msedge/msedge-sandbox
+          sudo chmod 4755 /opt/microsoft/msedge/msedge-sandbox
       - name: 模擬ページで確認
         run: |
           sudo sysctl -q net.ipv4.ip_unprivileged_port_start=443
